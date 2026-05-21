@@ -44,12 +44,12 @@ class InferenceClient(ABC):
         self._counters: dict[int, int] = {}
 
 
-    def infer(self, obs: Any, instruction: str, *, env_id: int = 0) -> dict:
+    def infer(self, obs: Any, instruction: str, *, env_id: int = 0, build_viz: bool = True) -> dict:
         """Return ``{"action": np.ndarray, "viz": np.ndarray | None}``.
 
         Default flow: extract -> pack -> query -> unpack -> postprocess ->
-        cache chunk -> step one action. Override entirely if your client needs
-        a different control loop.
+        cache chunk -> step one action. Pass ``build_viz=False`` to skip viz
+        construction for non-displayed envs.
         """
         extracted = self._extract_observation(obs, env_id=env_id)
 
@@ -61,7 +61,7 @@ class InferenceClient(ABC):
             self._set_chunk(env_id, chunk)
 
         action = self._next_action(env_id)
-        viz = self._build_visualization(extracted)
+        viz = self._build_visualization(extracted) if build_viz else None
         return {"action": action, "viz": viz}
 
     def reset(self, *, env_id: int | None = None) -> None:
