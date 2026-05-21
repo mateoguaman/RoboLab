@@ -343,6 +343,12 @@ def parse_env_cfg(
         cfg.viewer.lookat = lookat
     if env_spacing is not None:
         cfg.env_spacing = env_spacing
+        # Also propagate to the scene's InteractiveSceneCfg.env_spacing, since that
+        # is what InteractiveScene reads to lay out env_origins. Without this the
+        # top-level metadata is updated but the actual world layout stays at the
+        # value baked into GeneratedTaskEnvCfg.__post_init__ (default 10 m).
+        if hasattr(cfg, "scene") and hasattr(cfg.scene, "env_spacing"):
+            cfg.scene.env_spacing = env_spacing
 
     # disable fabric to read/write through USD
     if use_fabric is not None:
