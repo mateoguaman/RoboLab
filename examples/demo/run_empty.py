@@ -53,11 +53,18 @@ parser.add_argument("--task", nargs='+', default=None,
 parser.add_argument("--tag", nargs='+', default=None,
                        help="List of tags of tasks to evaluate on ")
 parser.add_argument("--num-steps", type=int, default=50, help="Number of steps to run the environment for.")
+parser.add_argument("--seed", type=int, default=None,
+                       help="Override env seed (default: create_env's seed=0). Also seeds the gym action space.")
+parser.add_argument("--torch-deterministic", "--torch_deterministic", action="store_true",
+                       help="Enable torch deterministic mode (slower, bit-reproducible).")
 
 # parse the arguments
 args_cli, _= parser.parse_known_args()
 args_cli.enable_cameras = True
 args_cli.save_videos = True
+# Must be set before CUDA initializes (i.e., before AppLauncher).
+if args_cli.torch_deterministic:
+    os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
 app_launcher = AppLauncher(args_cli)
 simulation_app = app_launcher.app
 
@@ -102,7 +109,18 @@ def main():
         env, env_cfg = create_env(task_env,
             device=args_cli.device,
             num_envs=args_cli.num_envs,
-            use_fabric=True)
+            use_fabric=True,
+            seed=args_cli.seed if args_cli.seed is not None else 0)
+
+        # IsaacLab seeds torch/numpy/warp from env_cfg.seed but not gym spaces.
+        if args_cli.seed is not None:
+            env.single_action_space.seed(args_cli.seed)
+
+        # IsaacLab calls set_seed(torch_deterministic=False) during env init; redo it deterministic.
+        if args_cli.torch_deterministic:
+            from isaacsim.core.utils.torch import set_seed as _isaac_set_seed
+            _isaac_set_seed(args_cli.seed if args_cli.seed is not None else 0,
+                            torch_deterministic=True)
 
         for i in range(num_episodes):
 

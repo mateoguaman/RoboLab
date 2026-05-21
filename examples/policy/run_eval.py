@@ -101,10 +101,17 @@ parser.add_argument("--randomize-background", "--randomize_background", action="
                          "recorded in the per-task env_cfg.json.")
 parser.add_argument("--background-seed", "--background_seed", type=int, default=None,
                     help="Seed for reproducible per-task background sampling. Used with --randomize-background.")
+parser.add_argument("--seed", type=int, default=None,
+                    help="Override env seed (sim only, not the remote policy server).")
+parser.add_argument("--torch-deterministic", "--torch_deterministic", action="store_true",
+                    help="Enable torch deterministic mode locally (does not affect the remote policy server).")
 # parse the arguments
 args_cli, _= parser.parse_known_args()
 args_cli.enable_cameras = True
 args_cli.save_videos = args_cli.video_mode != "none"
+# Must be set before CUDA initializes (i.e., before AppLauncher).
+if args_cli.torch_deterministic:
+    os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
 app_launcher = AppLauncher(args_cli)
 simulation_app = app_launcher.app
 
@@ -189,7 +196,14 @@ def main():
             num_envs=num_envs,
             use_fabric=True,
             instruction_type=args_cli.instruction_type,
-            policy=args_cli.policy)
+            policy=args_cli.policy,
+            seed=args_cli.seed if args_cli.seed is not None else 0)
+
+        # IsaacLab calls set_seed(torch_deterministic=False) during env init; redo it deterministic.
+        if args_cli.torch_deterministic:
+            from isaacsim.core.utils.torch import set_seed as _isaac_set_seed
+            _isaac_set_seed(args_cli.seed if args_cli.seed is not None else 0,
+                            torch_deterministic=True)
 
         # Construct the inference client once per task; reuse across runs.
         # CLI values of None are filtered out by create_client so the
