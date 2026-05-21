@@ -411,6 +411,11 @@ class RobolabRecorderManager(RecorderManager):
             # Reset episode index after export
             self._current_episode_index[env_id] = None
 
+            # Reset buffer + step counter; otherwise the unflushed tail of
+            # run K-1 prepends into demo_E of run K's HDF5.
+            self._episodes[env_id] = EpisodeData()
+            self._step_count[env_id] = 0
+
             # Update counts
             if episode_succeeded:
                 if env_id not in self._exported_successful_episode_count:
